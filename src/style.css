@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 :root {
-  --bg:#0f1116; --card:#181b23; --line:#2a2f3c; --tx:#e8eaf0; --mut:#9aa2b5; --acc:#4ea1ff;
+  --bg:#0f1116; --card:#181b23; --line:#2a2f3c; --tx:#e8eaf0; --mut:#9aa2b5; --acc:#4ea1ff; --hover:#83beff;
   --gutter:4vw; --caption:64px;
   color-scheme:dark;
   color:var(--tx);
@@ -14,7 +14,7 @@
 }
 button,a {
   cursor:pointer;
-  transition:color .16s ease-out,background-color .16s ease-out,border-color .16s ease-out,transform .16s ease-out;
+  transition:color .24s ease,background-color .24s ease,border-color .24s ease,transform .16s ease-out;
 }
 button,.btn,input { border-radius:0 }
 .btn:active,.icon-button:active { transform:scale(.98) }
@@ -29,13 +29,13 @@ h2 { font-size:clamp(24px,2.6vw,42px) }
 .btn,.text-link,.caption,.icon-button { display:inline-flex; align-items:center; justify-content:center; gap:8px }
 .btn { min-height:48px; padding:0 20px; gap:12px; font-weight:500; font-size:16px; white-space:nowrap }
 .primary { color:var(--bg); background:var(--tx) }
-.primary:hover { background:white }
-.secondary { border:1px solid var(--mut) }
-.secondary:hover { background:var(--card); border-color:white }
+.primary:hover { background:var(--hover) }
+.secondary { background:#0f111680; border:1px solid #ffffff80 }
+.secondary:hover { background:var(--bg); color:var(--hover); border-color:var(--hover) }
 .icon-button { width:44px; height:44px; flex:none }
-.icon-button:hover,.slider button:hover,.down:hover { background:#ffffff21 }
+.icon-button:enabled:hover,.slider button:hover,.down:hover { background:var(--acc); color:var(--bg) }
 .text-link { color:var(--tx); font-weight:500 }
-.text-link:hover,.caption:hover { text-decoration:underline; text-underline-offset:4px }
+.text-link:hover,.caption:hover { color:var(--hover); text-decoration:underline; text-underline-offset:4px }
 
 /* Crossfade route snapshots, with an entrance for browsers without view transitions. */
 main:focus { outline:none }
@@ -58,6 +58,7 @@ header[data-scrolled] .toolbar { height:var(--bar-height) }
 .brand img { width:48px; margin-left:-8px }
 nav { display:flex; align-items:center; gap:clamp(24px,2.5vw,44px) }
 nav a,.language { display:flex; align-items:center; min-height:44px; font-size:16px }
+nav a:hover,.language:hover,.brand:hover,.mobile:hover { color:var(--hover) }
 nav a:hover,nav a[aria-current],.language:hover { text-decoration:underline; text-underline-offset:8px; text-decoration-thickness:2px }
 .actions { gap:24px }
 .language { font-size:14px; font-weight:500 }
@@ -65,7 +66,7 @@ nav a:hover,nav a[aria-current],.language:hover { text-decoration:underline; tex
 .dropdown,nav.open { position:absolute; top:100%; background:var(--card); border:1px solid var(--line) }
 .dropdown { right:-8px; padding:4px; min-width:144px }
 .dropdown button { display:flex; justify-content:space-between; align-items:center; width:100%; padding:12px; font-size:15px }
-.dropdown button:hover { background:var(--line) }
+.dropdown button:hover { color:var(--hover); background:var(--line) }
 .dropdown svg,footer a:hover { color:var(--acc) }
 .mobile { display:none }
 
@@ -121,8 +122,6 @@ nav a:hover,nav a[aria-current],.language:hover { text-decoration:underline; tex
   line-height:1.4; text-wrap:balance; text-shadow:0 1px 8px #0009;
 }
 .hero-links { gap:12px }
-.hero .secondary { background:#0f111680; border-color:#ffffff80 }
-.hero .secondary:hover { background:var(--bg); border-color:white }
 
 /* The real heading reserves the final width and doubles as the static fallback. */
 .monogram { display:none }
@@ -265,6 +264,7 @@ nav a:hover,nav a[aria-current],.language:hover { text-decoration:underline; tex
 .project:is(:focus-visible,:active) img { filter:none }
 @media (hover:hover) {
   .project:hover img { filter:none }
+  .project:hover { color:var(--hover) }
 }
 .project-label { display:block; min-height:var(--caption); padding-top:12px }
 .project-title { font-size:clamp(14px,1.15vw,18px); line-height:1.25; font-weight:600 }
@@ -326,6 +326,7 @@ figcaption { padding:12px 0; font-size:18px }
 .server-info h3 { font-size:24px; font-weight:600; letter-spacing:-.025em; margin:40px 0 8px }
 .server-info p { font-size:18px; line-height:1.6; max-width:52ch; text-wrap:pretty }
 .server-info p a { color:var(--acc); text-decoration:underline; text-underline-offset:4px }
+.server-info p a:hover { color:var(--hover) }
 .server-info dl { margin-top:20px; border-top:1px solid var(--line) }
 .server-info dl div { display:flex; justify-content:space-between; gap:16px; border-bottom:1px solid var(--line) }
 .server-facts div { padding:16px 0; font-size:18px }

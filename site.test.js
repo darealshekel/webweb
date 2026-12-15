@@ -98,6 +98,14 @@ test('MineWave site in English and Spanish', async (t) => {
   assert.ok(await page.locator('.highlights li').evaluateAll(items =>
     items.every(el => getComputedStyle(el).opacity === '1' && el.getAnimations().length === 0)
   ))
+  for (const [selector, property] of [['nav a[href="/projects"]','color'], ['.hero .primary','backgroundColor'], ['.hero .secondary','borderColor']]) {
+    const link = page.locator(selector)
+    const original = await link.evaluate((el, key) => getComputedStyle(el)[key], property)
+    await link.hover()
+    assert.equal(await link.evaluate((el, key) => getComputedStyle(el)[key], property), 'rgb(131, 190, 255)')
+    await page.mouse.move(1, 1)
+    assert.equal(await link.evaluate((el, key) => getComputedStyle(el)[key], property), original)
+  }
   const staticTitle = page.getByRole('heading', {name:'MineWave', exact:true})
   assert.equal(await staticTitle.evaluate(el => el.getAnimations({subtree:true}).length), 0)
   assert.equal(await staticTitle.innerText(), 'MineWave')
