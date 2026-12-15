@@ -202,20 +202,15 @@ nav a:hover,nav a[aria-current],.language:hover { text-decoration:underline; tex
 .search input::placeholder { color:var(--mut) }
 .count { white-space:nowrap; color:var(--mut); font-size:14px; font-variant-numeric:tabular-nums }
 
-/* Projects uses a light canvas with the title aligned to the bottom of the prints. */
+/* Align the Projects title with the bottom of the prints. */
 #root:has(.gallery) {
-  --paper:#f4f4f2; --ink:#111214; --gutter:4vw;
+  --gutter:4vw;
   display:flex; flex-direction:column; min-height:100svh;
-  color:var(--ink); background:var(--paper); color-scheme:light;
 }
-#root:has(.gallery) :is(header,footer) { color:inherit }
 #root:has(.gallery) .wrap { width:auto; margin-inline:var(--gutter) }
 #root:has(.gallery) .toolbar { display:flex; gap:clamp(20px,3vw,56px); height:clamp(84px,14svh,144px) }
 #root:has(.gallery) .brand { margin-right:auto }
 #root:has(.gallery) :is(nav a,.language) { text-shadow:none }
-#root:has(.gallery) :is(.dropdown,nav.open) { color:var(--tx) }
-#root:has(.gallery) .compact { background:var(--ink); color:white }
-#root:has(.gallery) .compact:hover { background:#303238 }
 #root:has(.gallery) main { flex:1; display:grid; align-items:center; padding:22svh 0 5svh }
 .gallery {
   --caption:64px;
@@ -231,27 +226,18 @@ nav a:hover,nav a[aria-current],.language:hover { text-decoration:underline; tex
 }
 .project { display:flex; flex-direction:column; text-align:left; scroll-snap-align:center; cursor:zoom-in }
 .project:focus-visible { outline-offset:-3px }
-.project img {
-  width:100%; aspect-ratio:1.07; object-fit:cover;
-  filter:grayscale(1); transition:filter .35s ease-out;
-}
-.project:focus-visible img { filter:none }
-@media (hover:hover) {
-  .project:hover img { filter:none }
-}
+.project img { width:100%; aspect-ratio:1.07; object-fit:cover }
 .project-label { display:block; min-height:var(--caption); padding-top:12px }
 .project-title { font-size:clamp(14px,1.15vw,18px); line-height:1.25; font-weight:600 }
 .project:hover .project-title { text-decoration:underline; text-underline-offset:4px }
-.credit { display:block; font-size:14px; line-height:1.4; margin-top:4px; color:#585a60 }
-figcaption .credit { color:var(--mut) }
+.credit { display:block; font-size:14px; line-height:1.4; margin-top:4px; color:var(--mut) }
 #root:has(.gallery) footer {
   position:relative; display:flex; align-items:end; min-height:16svh;
   padding:24px 0 5svh; border:0; font-size:14px;
 }
 #root:has(.gallery) footer .brand { display:none }
-#root:has(.gallery) footer a:hover { color:inherit; text-decoration:underline; text-underline-offset:4px }
 #root:has(.gallery) footer::before,#root:has(.gallery) footer::after {
-  content:""; position:absolute; inset-block:0; width:1px; background:#11121466;
+  content:""; position:absolute; inset-block:0; width:1px; background:var(--line);
 }
 #root:has(.gallery) footer::before { left:calc(var(--gutter) + (100% - 2 * var(--gutter)) * .68) }
 #root:has(.gallery) footer::after { right:var(--gutter) }
@@ -270,7 +256,6 @@ figcaption .credit { color:var(--mut) }
   .gallery-heading { margin-inline:var(--gutter) }
   .gallery-controls { display:flex; margin-right:-12px }
   .gallery-controls button:disabled { opacity:.3; cursor:default }
-  .gallery-controls button:enabled:hover { background:#1112140d }
   .project-strip { grid-auto-columns:86%; padding-inline:var(--gutter); gap:5vw }
   .project-label { transition:opacity .2s ease-out }
   .project[data-current="false"] .project-label { opacity:0 }

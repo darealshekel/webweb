@@ -68,9 +68,13 @@ function usePage() {
   return page
 }
 
-function Brand() {
+function Brand({ animated = false }) {
   return <a href="/" className="brand inline-flex items-center">
-    <img src="/mw.png" alt="" width="52" height="52" />MineWave
+    <picture className="contents">
+      {animated && <source media="(prefers-reduced-motion: no-preference)" srcSet="/mw-nav.gif" />}
+      <img src="/mw.png" alt="" width="52" height="52" />
+    </picture>
+    MineWave
   </a>
 }
 
@@ -102,7 +106,7 @@ function Header({ path, setLang }) {
   const toggle = key => setMenu(menu === key ? '' : key)
   return <header ref={header} onClick={e => { if (e.target.closest('a')) setMenu('') }}>
     <div className="wrap toolbar">
-      <Brand />
+      <Brand animated />
       <nav id="navigation" className={menu === 'nav' ? 'open' : ''}>
         {Object.entries(routes).map(([href, text]) => <a href={href} key={href}
           aria-current={path === href ? 'page' : undefined}>{text[lang]}</a>)}

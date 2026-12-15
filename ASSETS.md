@@ -4,7 +4,7 @@ Headings use Outfit Bold (700). Body text uses the same locally bundled Outfit v
 
 The original project screenshots are in `public/garden.png` and `public/cathedral.png`. The last two cathedral uploads were identical. The working titles and accessible descriptions in both languages live in `src/projects.js`.
 
-The navbar uses the existing transparent MineWave logo at `public/mw.png`. Wave Map shows the garden build and an availability message until a live URL is available.
+The navbar plays the transparent `public/mw-nav.gif` loop (17 frames, 1.36 seconds). The footer, favicon and reduced-motion navbar use `public/mw.png`. Wave Map shows the garden build and an availability message until a live URL is available.
 
 The directory in `src/members.json` and thumbnails under `public/heads` are a snapshot from the [MineWave Wrapped player index](https://mine.w4ve.xyz/wrapped/data/_index.json) and its public heads folder.
 

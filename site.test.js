@@ -22,6 +22,8 @@ test('MineWave site in English and Spanish', async (t) => {
   await slideshow.goto(server.resolvedUrls.local[0])
   const caption = slideshow.locator('.caption')
   await caption.waitFor()
+  const navbarLogo = page => page.locator('header .brand img').evaluate(img => new URL(img.currentSrc).pathname)
+  assert.equal(await navbarLogo(slideshow), '/mw-nav.gif')
   const title = slideshow.getByRole('heading', {name:'MineWave', exact:true})
   const shapes = await title.evaluate(el => {
     const tracks = el.getAnimations({subtree:true})
@@ -64,6 +66,7 @@ test('MineWave site in English and Spanish', async (t) => {
   await mobile.close()
 
   await visit('/')
+  assert.equal(await navbarLogo(page), '/mw.png')
   const timeOrigin = await page.evaluate(() => performance.timeOrigin)
   assert.equal(await page.locator('.hero + .overview + .community').count(), 1)
   assert.equal(await page.locator('.highlights li').count(), 4)
@@ -106,9 +109,12 @@ test('MineWave site in English and Spanish', async (t) => {
   assert.deepEqual(await page.locator('.project img').evaluateAll(images => images.map(i => i.getAttribute('src'))), ['/garden.png','/cathedral.png'])
   assert.equal(await page.locator('.project-title').first().innerText(), 'Granja de XP')
   assert.equal(await page.locator('.project .credit').innerText(), 'Decoración de yuno y darck')
-  assert.equal(await page.locator('.project img').first().evaluate(el => getComputedStyle(el).filter), 'grayscale(1)')
-  await page.locator('.project').first().hover()
-  assert.equal(await page.locator('.project img').first().evaluate(el => getComputedStyle(el).filter), 'none')
+  assert.ok(await page.locator('.project img').evaluateAll(images => images.every(img => getComputedStyle(img).filter === 'none')))
+  assert.ok(await page.evaluate(() => {
+    const root = getComputedStyle(document.documentElement)
+    const gallery = getComputedStyle(document.querySelector('.gallery'))
+    return root.colorScheme === gallery.colorScheme && gallery.color === root.color
+  }))
   await page.locator('.project').first().click()
   assert.equal(await page.locator('dialog .credit').innerText(), 'Decoración de yuno y darck')
   assert.equal(await page.locator('dialog img').getAttribute('src'), '/garden.png')
