@@ -1,7 +1,8 @@
 export const projects = [
   {
     image: '/garden.png',
-    title: ['Sky Garden', 'Jardín del cielo'],
+    title: ['XP Farm', 'Granja de XP'],
+    credit: ['Decoration by yuno and darck', 'Decoración de yuno y darck'],
     alt: ['A bridge through hanging gardens leading to a hilltop hall',
       'Un puente entre jardines colgantes que lleva a un salón en la cima']
   },

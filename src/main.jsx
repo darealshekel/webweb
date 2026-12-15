@@ -1,8 +1,9 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import {
-  ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, CaretDown, Check,
-  Copy, CornersOut, List, MapTrifold, MagnifyingGlass, Pause, Play, X
+  ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, CaretDown, CastleTurret, Check, Circuitry,
+  Copy, CornersOut, GlobeHemisphereWest, List, MapTrifold, MagnifyingGlass, Pause, Play, UsersThree, X
 } from '@phosphor-icons/react'
 import '@fontsource-variable/outfit/index.css'
 import './style.css'
@@ -11,7 +12,7 @@ import { projects } from './projects.js'
 
 const application = 'https://apply.mine.w4ve.xyz/'
 const wrapped = 'https://mine.w4ve.xyz/wrapped/'
-const path = location.pathname.replace(/\/$/, '') || '/'
+const currentPath = () => location.pathname.replace(/\/$/, '') || '/'
 const routes = {
   '/': ['Home', 'Inicio'],
   '/members': ['Our members', 'Miembros'],
@@ -20,10 +21,52 @@ const routes = {
   '/wave-map': ['Wave Map', 'Mapa Wave']
 }
 const saved = localStorage.getItem('minewave-language')
-const lang = (saved || navigator.language).startsWith('es') ? 1 : 0
-const t = (en, es) => lang ? es : en
-document.documentElement.lang = t('en', 'es')
-document.title = (routes[path]?.[lang] || '404') + ' · MineWave'
+const Language = createContext(0)
+function useLanguage() {
+  const lang = useContext(Language)
+  return {lang, t: (en, es) => lang ? es : en}
+}
+
+function usePage() {
+  const [page, setPage] = useState(() => ({path:currentPath(), firstPage:true}))
+  useEffect(() => {
+    const navigate = (destination, top) => {
+      const show = () => {
+        flushSync(() => setPage({path:destination, firstPage:false}))
+        window.scrollTo({top, behavior:'instant'})
+        document.querySelector('main').focus({preventScroll:true})
+      }
+      if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        document.startViewTransition(show)
+      } else {
+        show()
+      }
+    }
+    const follow = e => {
+      const link = e.target.closest('a[href^="/"]')
+      if (!link || link.origin !== location.origin || link.target || link.hasAttribute('download') ||
+          e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+      e.preventDefault()
+      if (link.pathname === page.path && !location.hash) {
+        window.scrollTo({top:0})
+        return
+      }
+      history.replaceState({top:window.scrollY}, '')
+      history.pushState(null, '', link.href)
+      navigate(currentPath(), 0)
+    }
+    const restore = e => {
+      if (currentPath() !== page.path) navigate(currentPath(), e.state?.top ?? 0)
+    }
+    document.addEventListener('click', follow)
+    window.addEventListener('popstate', restore)
+    return () => {
+      document.removeEventListener('click', follow)
+      window.removeEventListener('popstate', restore)
+    }
+  }, [page.path])
+  return page
+}
 
 function Brand() {
   return <a href="/" className="brand inline-flex items-center">
@@ -32,15 +75,18 @@ function Brand() {
 }
 
 function Apply({ small = false }) {
+  const {t} = useLanguage()
   return <a className={'btn primary ' + (small ? 'compact' : '')} href={application}>
     {small ? t('Apply', 'Postular') : t('Apply to join', 'Enviar solicitud')}
     <ArrowUpRight size={18} />
   </a>
 }
 
-function Header() {
+function Header({ path, setLang }) {
+  const {lang, t} = useLanguage()
   const [menu, setMenu] = useState('')
   const header = useRef(null)
+  useLayoutEffect(() => setMenu(''), [path])
   useEffect(() => {
     const close = e => { if (!header.current.contains(e.target)) setMenu('') }
     const escape = e => { if (e.key === 'Escape') setMenu('') }
@@ -54,7 +100,7 @@ function Header() {
     }
   }, [])
   const toggle = key => setMenu(menu === key ? '' : key)
-  return <header ref={header}>
+  return <header ref={header} onClick={e => { if (e.target.closest('a')) setMenu('') }}>
     <div className="wrap toolbar">
       <Brand />
       <nav id="navigation" className={menu === 'nav' ? 'open' : ''}>
@@ -71,7 +117,7 @@ function Header() {
             {['English', 'Español'].map((name, i) => <button key={name} lang={i ? 'es' : 'en'} onClick={() => {
               setMenu('')
               localStorage.setItem('minewave-language', i ? 'es' : 'en')
-              if (i !== lang) location.reload()
+              setLang(i)
             }}>{name}{i === lang && <Check size={18} />}</button>)}
           </div>}
         </div>
@@ -111,7 +157,8 @@ function Wordmark() {
 
 const slideTime = 5000
 
-function Home({ select, selected }) {
+function Home({ select, selected, firstPage }) {
+  const {lang, t} = useLanguage()
   const [index, setIndex] = useState(0)
   const [paused, setPaused] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
   const project = projects[index]
@@ -130,7 +177,7 @@ function Home({ select, selected }) {
           fetchPriority={i === 0 ? 'high' : 'auto'} src={scene.image} alt={scene.alt[lang]} />
       ))}
       <div className="wrap text-center intro">
-        <Wordmark />
+        {firstPage ? <Wordmark /> : <h1>MineWave</h1>}
         <p>{t('A Minecraft survival server for builders and technical players',
           'Construcción y Minecraft técnico en un mundo de supervivencia')}</p>
         <div className="flex justify-center hero-links">
@@ -142,7 +189,7 @@ function Home({ select, selected }) {
         <button className="caption" onClick={() => select(project)} aria-haspopup="dialog" aria-live={paused ? 'polite' : 'off'}>
           <CornersOut size={18} />{project.title[lang]}
         </button>
-        <a href="#community" className="down" aria-label={routes['/members'][lang]}><ArrowDown size={18}/></a>
+        <a href="#overview" className="down" aria-label={routes['/about'][lang]}><ArrowDown size={18}/></a>
         <div className="slider flex items-center">
           <button aria-label={paused ? t('Play slideshow', 'Reanudar presentación') : t('Pause slideshow', 'Pausar presentación')}
             onClick={() => setPaused(!paused)}>
@@ -160,6 +207,7 @@ function Home({ select, selected }) {
         </div>
       </div>
     </section>
+    <Overview />
     <section className="wrap community" id="community">
       <div className="section-head flex items-center justify-between">
         <h2>{routes['/members'][lang]}</h2>
@@ -170,21 +218,54 @@ function Home({ select, selected }) {
   </>
 }
 
+function Overview() {
+  const {lang, t} = useLanguage()
+  const highlights = [
+    [Circuitry, t('Technical survival', 'Minecraft técnico'),
+      t('We build farms and test machines in survival with Fabric and Carpet.',
+        'Construimos granjas y probamos máquinas en supervivencia con Fabric y Carpet.')],
+    [CastleTurret, t('Architecture', 'Arquitectura'),
+      t('At the XP Farm, a bridge leads through hanging gardens to the hilltop hall.',
+        'En la granja de XP, un puente cruza los jardines colgantes hasta el salón de la cima.')],
+    [GlobeHemisphereWest, t('A shared world', 'Un mundo compartido'),
+      t('We’ve been building in the same world since November 2020.',
+        'Construimos en el mismo mundo desde noviembre de 2020.')],
+    [UsersThree, t('Among friends', 'Entre amigos'),
+      t('We share what we learn and help each other finish builds.',
+        'Aprendemos unos de otros, compartimos proyectos y jugamos entre amigos.')]
+  ]
+  return <section className="wrap overview" id="overview">
+    <div className="section-head flex items-center justify-between">
+      <h2>{routes['/about'][lang]}</h2>
+      <a className="text-link" href="/about">{t('Server details', 'Datos del servidor')}<ArrowRight size={18} /></a>
+    </div>
+    <ul className="highlights">
+      {highlights.map(([Icon, heading, description]) => <li key={heading}>
+        <Icon size={44} weight="duotone" aria-hidden="true" />
+        <h3>{heading}</h3>
+        <p>{description}</p>
+      </li>)}
+    </ul>
+  </section>
+}
+
 function Projects({ select }) {
+  const {lang} = useLanguage()
   return <section className="gallery grid">
-    <h1 className="sr-only">{routes[path][lang]}</h1>
+    <h1 className="sr-only">{routes['/projects'][lang]}</h1>
     {projects.map(project => <button key={project.image} onClick={() => select(project)}
       className="project scene text-left" aria-haspopup="dialog">
       <img className="backdrop" src={project.image} alt="" />
-      <span className="project-title">
-        <span>{project.title[lang]}</span>
-        <CornersOut size={18} />
+      <span className="project-label">
+        <span className="project-title">{project.title[lang]}<CornersOut size={18} /></span>
+        {project.credit && <span className="credit">{project.credit[lang]}</span>}
       </span>
     </button>)}
   </section>
 }
 
 function Detail({ project, close }) {
+  const {lang, t} = useLanguage()
   const dialog = useRef(null)
   useEffect(() => { dialog.current.showModal() }, [])
   return <dialog ref={dialog} onClose={close} aria-labelledby="detail-title"
@@ -192,7 +273,10 @@ function Detail({ project, close }) {
     <figure>
       <img src={project.image} alt={project.alt[lang]} />
       <figcaption className="flex items-center justify-between">
-        <span id="detail-title">{project.title[lang]}</span>
+        <div>
+          <span id="detail-title">{project.title[lang]}</span>
+          {project.credit && <span className="credit">{project.credit[lang]}</span>}
+        </div>
         <button className="icon-button" onClick={() => dialog.current.close()} aria-label={t('Close', 'Cerrar')}><X size={18} /></button>
       </figcaption>
     </figure>
@@ -209,12 +293,13 @@ function Roster({ players }) {
 }
 
 function Members() {
+  const {lang, t} = useLanguage()
   const [search, setSearch] = useState('')
   const results = members.filter(m => m.name.toLowerCase().includes(search.toLowerCase().trim()))
   return <>
     <section className="members-top scene">
       <img className="backdrop" src={projects[0].image} alt="" />
-      <div className="wrap"><h1>{routes[path][lang]}</h1></div>
+      <div className="wrap"><h1>{routes['/members'][lang]}</h1></div>
     </section>
     <section className="wrap directory">
       <div className="tools flex items-center">
@@ -258,6 +343,7 @@ const carpetRules = {
 }
 
 function CarpetRules() {
+  const {t} = useLanguage()
   const [status, setStatus] = useState('')
   const rules = Object.entries(carpetRules)
   useEffect(() => {
@@ -294,11 +380,12 @@ function CarpetRules() {
 }
 
 function About() {
+  const {lang, t} = useLanguage()
   return <>
     <section className="about scene">
       <img className="backdrop" src={projects[1].image} alt="" />
       <div className="wrap">
-        <h1>{routes[path][lang]}</h1>
+        <h1>{routes['/about'][lang]}</h1>
         <p>{t('MineWave is both a technical and aesthetic server where we primarily focus on learning, making progress, and having a good time with friends.',
           'MineWave es un servidor tanto técnico como estético en el que nos centramos en aprender, progresar y pasar un buen rato con amigos.')}</p>
         <div className="flex items-center flex-wrap gap-6">
@@ -333,10 +420,11 @@ function About() {
 }
 
 function WaveMap() {
+  const {lang, t} = useLanguage()
   return <section className="map scene">
     <img className="backdrop" src={projects[0].image} alt="" />
     <div className="wrap">
-      <h1>{routes[path][lang]}</h1>
+      <h1>{routes['/wave-map'][lang]}</h1>
       <p>{t('The live server map isn’t available yet', 'El mapa del servidor en vivo aún no está disponible')}</p>
       <a className="btn primary" href="/projects">{t('View projects', 'Ver proyectos')}<ArrowRight size={18} /></a>
     </div>
@@ -344,23 +432,30 @@ function WaveMap() {
 }
 
 function App() {
+  const {path, firstPage} = usePage()
+  const [lang, setLang] = useState(() => (saved || navigator.language).startsWith('es') ? 1 : 0)
   const [selected, select] = useState(null)
+  useLayoutEffect(() => {
+    document.documentElement.lang = lang ? 'es' : 'en'
+    document.title = (routes[path]?.[lang] || '404') + ' · MineWave'
+  }, [lang, path])
+  useLayoutEffect(() => select(null), [path])
   const Page = { '/': Home, '/projects': Projects, '/members': Members, '/about': About, '/wave-map': WaveMap }[path]
-  return <>
-    <Header />
-    <main>{Page ? <Page select={select} selected={selected} /> : <div className="wrap missing"><h1>404</h1><a href="/" className="text-link">{routes['/'][lang]} <ArrowRight /></a></div>}</main>
+  return <Language.Provider value={lang}>
+    <Header path={path} setLang={setLang} />
+    <main key={path} tabIndex={-1}>{Page ? <Page select={select} selected={selected} firstPage={firstPage} /> : <div className="wrap missing"><h1>404</h1><a href="/" className="text-link">{routes['/'][lang]} <ArrowRight /></a></div>}</main>
     <footer>
       <div className="wrap flex items-center flex-wrap justify-between gap-5">
         <Brand />
         <div className="flex flex-wrap gap-6">
           <a href="/about">{routes['/about'][lang]}</a>
           <a className="inline-flex items-center gap-1" href={wrapped}>Wrapped <ArrowUpRight size={18} /></a>
-          <a className="inline-flex items-center gap-1" href={application}>{t('Apply', 'Postular')} <ArrowUpRight size={18} /></a>
+          <a className="inline-flex items-center gap-1" href={application}>{lang ? 'Postular' : 'Apply'} <ArrowUpRight size={18} /></a>
         </div>
       </div>
     </footer>
     {selected && <Detail project={selected} close={() => select(null)} />}
-  </>
+  </Language.Provider>
 }
 
 createRoot(document.getElementById('root')).render(<App />)
