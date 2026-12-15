@@ -220,30 +220,50 @@ function Home({ select, selected, firstPage }) {
 
 function Overview() {
   const {lang, t} = useLanguage()
+  const list = useRef(null)
   const highlights = [
     [Circuitry, t('Technical survival', 'Minecraft técnico'),
-      t('We build farms and test machines in survival with Fabric and Carpet.',
-        'Construimos granjas y probamos máquinas en supervivencia con Fabric y Carpet.')],
+      'Lorem ipsum dolor sit amet, consectetur adipiscing elit.'],
     [CastleTurret, t('Architecture', 'Arquitectura'),
-      t('At the XP Farm, a bridge leads through hanging gardens to the hilltop hall.',
-        'En la granja de XP, un puente cruza los jardines colgantes hasta el salón de la cima.')],
+      'Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.'],
     [GlobeHemisphereWest, t('A shared world', 'Un mundo compartido'),
-      t('We’ve been building in the same world since November 2020.',
-        'Construimos en el mismo mundo desde noviembre de 2020.')],
+      'Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris.'],
     [UsersThree, t('Among friends', 'Entre amigos'),
-      t('We share what we learn and help each other finish builds.',
-        'Aprendemos unos de otros, compartimos proyectos y jugamos entre amigos.')]
+      'Duis aute irure dolor in reprehenderit in voluptate velit esse cillum.']
   ]
-  return <section className="wrap overview" id="overview">
-    <div className="section-head flex items-center justify-between">
+
+  useLayoutEffect(() => {
+    if (!window.IntersectionObserver || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    // Stagger cards that arrive together without delaying later rows on a slow scroll.
+    let nextStart = 0
+    const observer = new IntersectionObserver(entries => {
+      const now = performance.now()
+      for (const {target, intersectionRatio} of entries) {
+        if (intersectionRatio < 0.15) continue
+        observer.unobserve(target)
+        nextStart = Math.max(nextStart, now)
+        target.style.animationDelay = (nextStart - now) + 'ms'
+        target.classList.replace('waiting', 'revealed')
+        nextStart += 140
+      }
+    }, {threshold:0.15})
+    for (const card of list.current.children) {
+      card.classList.add('waiting')
+      observer.observe(card)
+    }
+    return () => observer.disconnect()
+  }, [])
+
+  return <section className="overview" id="overview">
+    <div className="wrap section-head flex items-center justify-between">
       <h2>{routes['/about'][lang]}</h2>
       <a className="text-link" href="/about">{t('Server details', 'Datos del servidor')}<ArrowRight size={18} /></a>
     </div>
-    <ul className="highlights">
-      {highlights.map(([Icon, heading, description]) => <li key={heading}>
-        <Icon size={44} weight="duotone" aria-hidden="true" />
+    <ul className="highlights" ref={list}>
+      {highlights.map(([Icon, heading, description], i) => <li key={i}>
+        <Icon size={52} weight="duotone" aria-hidden="true" />
         <h3>{heading}</h3>
-        <p>{description}</p>
+        <p lang="la" translate="no">{description}</p>
       </li>)}
     </ul>
   </section>
