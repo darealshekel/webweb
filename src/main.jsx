@@ -68,10 +68,10 @@ function usePage() {
   return page
 }
 
-function Brand({ animated = false }) {
+function Brand() {
   return <a href="/" className="brand inline-flex items-center">
     <picture className="contents">
-      {animated && <source media="(prefers-reduced-motion: no-preference)" srcSet="/mw-nav.gif" />}
+      <source media="(prefers-reduced-motion: no-preference)" srcSet="/mw-nav.gif" />
       <img src="/mw.png" alt="" width="52" height="52" />
     </picture>
     MineWave
@@ -105,10 +105,11 @@ function Header({ path, setLang }) {
   }, [])
   const toggle = key => setMenu(menu === key ? '' : key)
   return <header ref={header} onClick={e => { if (e.target.closest('a')) setMenu('') }}>
+    <span className="nav-progress" key={path} aria-hidden="true" />
     <div className="wrap toolbar">
-      <Brand animated />
+      <Brand />
       <nav id="navigation" className={menu === 'nav' ? 'open' : ''}>
-        {Object.entries(routes).map(([href, text]) => <a href={href} key={href}
+        {Object.entries(routes).map(([href, text], i) => <a href={href} key={href} style={{'--order':i + 1}}
           aria-current={path === href ? 'page' : undefined}>{text[lang]}</a>)}
       </nav>
       <div className="actions flex items-center">
@@ -175,41 +176,45 @@ function Home({ select, selected, firstPage }) {
   }, [index, paused, selected])
 
   return <>
-    <section className="hero scene">
-      {projects.map((scene, i) => (
-        <img key={scene.image} className="scenery" aria-hidden={i !== index}
-          fetchPriority={i === 0 ? 'high' : 'auto'} src={scene.image} alt={scene.alt[lang]} />
-      ))}
-      <div className="wrap text-center intro">
+    <section className="hero spread">
+      <div className="intro">
         {firstPage ? <Wordmark /> : <h1>MineWave</h1>}
         <p>{t('A Minecraft survival server for builders and technical players',
           'Construcción y Minecraft técnico en un mundo de supervivencia')}</p>
-        <div className="flex justify-center hero-links">
+        <div className="flex flex-wrap hero-links">
           <a className="btn primary" href="/projects">{t('View projects', 'Ver proyectos')}<ArrowRight size={18} /></a>
           <a href="/wave-map" className="btn secondary"><MapTrifold size={18} />{routes['/wave-map'][lang]}</a>
         </div>
       </div>
-      <div className="wrap rail">
-        <button className="caption" onClick={() => select(project)} aria-haspopup="dialog" aria-live={paused ? 'polite' : 'off'}>
-          <CornersOut size={18} />{project.title[lang]}
+      <div className="showcase">
+        <button className="photo" aria-haspopup="dialog" aria-label={project.title[lang]} onClick={() => select(project)}>
+          {projects.map((scene, i) => (
+            <img key={scene.image} className="scenery" aria-hidden={i !== index}
+              fetchPriority={i === 0 ? 'high' : 'auto'} src={scene.image} alt={scene.alt[lang]} />
+          ))}
         </button>
-        <a href="#overview" className="down" aria-label={routes['/about'][lang]}><ArrowDown size={18}/></a>
-        <div className="slider flex items-center">
-          <button aria-label={paused ? t('Play slideshow', 'Reanudar presentación') : t('Pause slideshow', 'Pausar presentación')}
-            onClick={() => setPaused(!paused)}>
-            {paused ? <Play size={18} weight="fill" /> : <Pause size={18} weight="fill" />}
+        <div className="rail">
+          <button className="caption" onClick={() => select(project)} aria-haspopup="dialog" aria-live={paused ? 'polite' : 'off'}>
+            <CornersOut size={18} />{project.title[lang]}
           </button>
-          <div className="progress flex items-center" aria-hidden="true">
-            {index + 1}
-            <span className="track">
-              <i key={index} style={{animationDuration:slideTime+'ms',animationName:paused || selected ? 'none' : 'progress'}} />
-            </span>
-            {projects.length}
+          <div className="slider flex items-center">
+            <button aria-label={paused ? t('Play slideshow', 'Reanudar presentación') : t('Pause slideshow', 'Pausar presentación')}
+              onClick={() => setPaused(!paused)}>
+              {paused ? <Play size={18} weight="fill" /> : <Pause size={18} weight="fill" />}
+            </button>
+            <div className="progress flex items-center" aria-hidden="true">
+              {index + 1}
+              <span className="track">
+                <i key={index} style={{animationDuration:slideTime+'ms',animationName:paused || selected ? 'none' : 'progress'}} />
+              </span>
+              {projects.length}
+            </div>
+            <button className="icon-button" aria-label={t('Previous scene', 'Escena anterior')} onClick={() => move(-1)}><ArrowLeft size={18} /></button>
+            <button className="icon-button" aria-label={t('Next scene', 'Escena siguiente')} onClick={() => move(1)}><ArrowRight size={18} /></button>
           </div>
-          <button className="icon-button" aria-label={t('Previous scene', 'Escena anterior')} onClick={() => move(-1)}><ArrowLeft size={18} /></button>
-          <button className="icon-button" aria-label={t('Next scene', 'Escena siguiente')} onClick={() => move(1)}><ArrowRight size={18} /></button>
         </div>
       </div>
+      <a href="#overview" className="down" aria-label={routes['/about'][lang]}><ArrowDown size={18}/></a>
     </section>
     <Overview />
     <section className="wrap community" id="community">
@@ -274,6 +279,18 @@ function Overview() {
   </section>
 }
 
+function ProjectPhoto({ project, select, current }) {
+  const {lang} = useLanguage()
+  return <button onClick={() => select(project)}
+    className="project" aria-haspopup="dialog" data-current={current}>
+    <img src={project.image} alt="" />
+    <span className="project-label">
+      <span className="project-title">{project.title[lang]}</span>
+      {project.credit && <span className="credit">{project.credit[lang]}</span>}
+    </span>
+  </button>
+}
+
 function Projects({ select }) {
   const {lang, t} = useLanguage()
   const strip = useRef(null)
@@ -296,14 +313,7 @@ function Projects({ select }) {
       const travel = currentTarget.scrollWidth - currentTarget.clientWidth
       setIndex(travel ? Math.round(currentTarget.scrollLeft / travel * (projects.length - 1)) : 0)
     }}>
-      {projects.map((project, i) => <button key={project.image} onClick={() => select(project)}
-        className="project" aria-haspopup="dialog" data-current={index === i}>
-        <img src={project.image} alt="" />
-        <span className="project-label">
-          <span className="project-title">{project.title[lang]}</span>
-          {project.credit && <span className="credit">{project.credit[lang]}</span>}
-        </span>
-      </button>)}
+      {projects.map((project, i) => <ProjectPhoto key={project.image} project={project} select={select} current={index === i} />)}
     </div>
   </section>
 }
@@ -340,28 +350,23 @@ function Members() {
   const {lang, t} = useLanguage()
   const [search, setSearch] = useState('')
   const results = members.filter(m => m.name.toLowerCase().includes(search.toLowerCase().trim()))
-  return <>
-    <section className="members-top scene">
-      <img className="backdrop" src={projects[0].image} alt="" />
-      <div className="wrap"><h1>{routes['/members'][lang]}</h1></div>
-    </section>
-    <section className="wrap directory">
-      <div className="tools flex items-center">
-        <label className="search flex gap-3 items-center">
-          <MagnifyingGlass size={18}/>
-          <input type="search" aria-label={t('Search members', 'Buscar miembros')} placeholder={t('Search members', 'Buscar miembros')}
-            value={search} onChange={e => setSearch(e.target.value)} />
-        </label>
-        <span className="count" aria-live="polite">
-          {search.trim() ? t(`${results.length} of ${members.length}`, `${results.length} de ${members.length}`)
-            : t(`${members.length} members`, `${members.length} miembros`)}
-        </span>
-        <a className="text-link ml-auto" href={wrapped}>MineWave Wrapped<ArrowUpRight size={18}/></a>
-      </div>
-      <Roster players={results} />
-      {!results.length && <p>{t('No matching players. Try another name.', 'No hay coincidencias. Prueba con otro nombre.')}</p>}
-    </section>
-  </>
+  return <section className="directory spread">
+    <div className="tools">
+      <h1>{routes['/members'][lang]}</h1>
+      <label className="search flex gap-3 items-center">
+        <MagnifyingGlass size={18}/>
+        <input type="search" aria-label={t('Search members', 'Buscar miembros')} placeholder={t('Search members', 'Buscar miembros')}
+          value={search} onChange={e => setSearch(e.target.value)} />
+      </label>
+      <span className="count" aria-live="polite">
+        {search.trim() ? t(`${results.length} of ${members.length}`, `${results.length} de ${members.length}`)
+          : t(`${members.length} members`, `${members.length} miembros`)}
+      </span>
+      <a className="text-link" href={wrapped}>MineWave Wrapped<ArrowUpRight size={18}/></a>
+    </div>
+    {results.length ? <Roster players={results} /> :
+      <p>{t('No matching players. Try another name.', 'No hay coincidencias. Prueba con otro nombre.')}</p>}
+  </section>
 }
 
 const carpetRules = {
@@ -423,12 +428,11 @@ function CarpetRules() {
   </section>
 }
 
-function About() {
+function About({ select }) {
   const {lang, t} = useLanguage()
   return <>
-    <section className="about scene">
-      <img className="backdrop" src={projects[1].image} alt="" />
-      <div className="wrap">
+    <section className="about spread">
+      <div className="intro">
         <h1>{routes['/about'][lang]}</h1>
         <p>{t('MineWave is both a technical and aesthetic server where we primarily focus on learning, making progress, and having a good time with friends.',
           'MineWave es un servidor tanto técnico como estético en el que nos centramos en aprender, progresar y pasar un buen rato con amigos.')}</p>
@@ -437,6 +441,7 @@ function About() {
           <a className="text-link" href="/members">{t('Meet our members', 'Conoce a los miembros')}<ArrowRight size={18} /></a>
         </div>
       </div>
+      <ProjectPhoto project={projects[1]} select={select} />
     </section>
     <div className="wrap server-info">
       <section className="server-details">
@@ -463,15 +468,15 @@ function About() {
   </>
 }
 
-function WaveMap() {
+function WaveMap({ select }) {
   const {lang, t} = useLanguage()
-  return <section className="map scene">
-    <img className="backdrop" src={projects[0].image} alt="" />
-    <div className="wrap">
+  return <section className="map spread">
+    <div className="intro">
       <h1>{routes['/wave-map'][lang]}</h1>
       <p>{t('The live server map isn’t available yet', 'El mapa del servidor en vivo aún no está disponible')}</p>
       <a className="btn primary" href="/projects">{t('View projects', 'Ver proyectos')}<ArrowRight size={18} /></a>
     </div>
+    <ProjectPhoto project={projects[0]} select={select} />
   </section>
 }
 
@@ -489,13 +494,10 @@ function App() {
     <Header path={path} setLang={setLang} />
     <main key={path} tabIndex={-1}>{Page ? <Page select={select} selected={selected} firstPage={firstPage} /> : <div className="wrap missing"><h1>404</h1><a href="/" className="text-link">{routes['/'][lang]} <ArrowRight /></a></div>}</main>
     <footer>
-      <div className="wrap flex items-center flex-wrap justify-between gap-5">
-        <Brand />
-        <div className="flex flex-wrap gap-6">
-          <a href="/about">{routes['/about'][lang]}</a>
-          <a className="inline-flex items-center gap-1" href={wrapped}>Wrapped <ArrowUpRight size={18} /></a>
-          <a className="inline-flex items-center gap-1" href={application}>{lang ? 'Postular' : 'Apply'} <ArrowUpRight size={18} /></a>
-        </div>
+      <div className="wrap flex flex-wrap gap-6">
+        <a href="/about">{routes['/about'][lang]}</a>
+        <a className="inline-flex items-center gap-1" href={wrapped}>Wrapped <ArrowUpRight size={18} /></a>
+        <a className="inline-flex items-center gap-1" href={application}>{lang ? 'Postular' : 'Apply'} <ArrowUpRight size={18} /></a>
       </div>
     </footer>
     {selected && <Detail project={selected} close={() => select(null)} />}

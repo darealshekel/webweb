@@ -18,6 +18,12 @@ test('MineWave site in English and Spanish', async (t) => {
     await page.waitForSelector('h1')
   }
   const slideshow = await browser.newPage({locale:'en-US', reducedMotion:'no-preference'})
+  await slideshow.addInitScript(() => {
+    window.navAnimations = []
+    document.addEventListener('animationstart', e => {
+      if (e.target.closest('header')) window.navAnimations.push(e.animationName)
+    })
+  })
   await slideshow.clock.install()
   await slideshow.goto(server.resolvedUrls.local[0])
   const caption = slideshow.locator('.caption')
@@ -55,6 +61,13 @@ test('MineWave site in English and Spanish', async (t) => {
   await slideshow.waitForSelector('.highlights li:last-child.revealed', {state:'attached', timeout:3000})
   const delays = await cards.evaluateAll(items => items.map(el => parseFloat(getComputedStyle(el).animationDelay)))
   assert.ok(delays.every((delay, i) => i === 0 || delay > delays[i - 1]))
+  assert.ok(await slideshow.evaluate(() => window.navAnimations.includes('nav-enter')))
+  await slideshow.locator('nav a[href="/projects"]').click()
+  await slideshow.waitForSelector('.project-strip')
+  await slideshow.waitForFunction(() => window.navAnimations.filter(name => name === 'nav-loading').length === 2)
+  const photo = slideshow.locator('.project img').first()
+  await photo.hover()
+  assert.ok(await photo.evaluate(el => el.getAnimations().some(a => a.transitionProperty === 'filter')))
   await slideshow.close()
 
   const mobile = await browser.newPage({viewport:{width:390,height:850}, reducedMotion:'no-preference'})
@@ -67,6 +80,7 @@ test('MineWave site in English and Spanish', async (t) => {
 
   await visit('/')
   assert.equal(await navbarLogo(page), '/mw.png')
+  assert.equal(await page.locator('header').evaluate(el => el.getAnimations({subtree:true}).length), 0)
   const timeOrigin = await page.evaluate(() => performance.timeOrigin)
   assert.equal(await page.locator('.hero + .overview + .community').count(), 1)
   assert.equal(await page.locator('.highlights li').count(), 4)
@@ -109,13 +123,23 @@ test('MineWave site in English and Spanish', async (t) => {
   assert.deepEqual(await page.locator('.project img').evaluateAll(images => images.map(i => i.getAttribute('src'))), ['/garden.png','/cathedral.png'])
   assert.equal(await page.locator('.project-title').first().innerText(), 'Granja de XP')
   assert.equal(await page.locator('.project .credit').innerText(), 'Decoración de yuno y darck')
-  assert.ok(await page.locator('.project img').evaluateAll(images => images.every(img => getComputedStyle(img).filter === 'none')))
+  const filters = () => page.locator('.project img').evaluateAll(images => images.map(img => getComputedStyle(img).filter))
+  await page.mouse.move(1, 1)
+  assert.deepEqual(await filters(), ['grayscale(1)', 'grayscale(1)'])
+  await page.locator('.project img').first().hover()
+  assert.deepEqual(await filters(), ['none', 'grayscale(1)'])
+  await page.mouse.move(1, 1)
+  assert.deepEqual(await filters(), ['grayscale(1)', 'grayscale(1)'])
   assert.ok(await page.evaluate(() => {
     const root = getComputedStyle(document.documentElement)
     const gallery = getComputedStyle(document.querySelector('.gallery'))
     return root.colorScheme === gallery.colorScheme && gallery.color === root.color
   }))
-  await page.locator('.project').first().click()
+  await page.locator('.project').first().focus()
+  await page.keyboard.press('Tab')
+  assert.deepEqual(await filters(), ['grayscale(1)', 'none'])
+  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.press('Enter')
   assert.equal(await page.locator('dialog .credit').innerText(), 'Decoración de yuno y darck')
   assert.equal(await page.locator('dialog img').getAttribute('src'), '/garden.png')
   assert.equal(await page.locator('dialog img').evaluate(el => getComputedStyle(el).filter), 'none')
@@ -179,25 +203,21 @@ test('MineWave site in English and Spanish', async (t) => {
               (innerWidth <= 640 ? strip.scrollWidth > strip.clientWidth : strip.scrollWidth === strip.clientWidth)
           }), 'Gallery layout at ' + width + ' in ' + locale)
         } else {
-          assert.ok(await page.evaluate(() => {
+          assert.ok(await page.evaluate(async () => {
+            await document.fonts.ready
             const header = document.querySelector('header')
-            const photo = document.querySelector('.scene img').getBoundingClientRect()
-            const bar = header.getBoundingClientRect()
+            const heading = document.querySelector('h1').getBoundingClientRect()
+            const content = document.querySelector('.showcase, .directory .members, .spread .project').getBoundingClientRect()
             return getComputedStyle(header).backgroundColor === 'rgba(0, 0, 0, 0)' &&
-              bar.top === 0 && photo.top <= bar.top && photo.bottom >= bar.bottom
-          }), 'Photo behind transparent header on ' + route + ' at ' + width)
+              Math.min(heading.top, content.top) >= header.getBoundingClientRect().bottom &&
+              (innerWidth > 960 ? heading.right < content.left : heading.bottom < content.top)
+          }), 'Shared layout on ' + route + ' at ' + width + ' in ' + locale)
         }
         if (route === '/members') {
           assert.ok(await page.locator('.members span').evaluateAll(async labels => {
             await document.fonts.ready
             return labels.every(label => label.offsetHeight <= Math.ceil(parseFloat(getComputedStyle(label).lineHeight)))
           }), 'Player names fit at ' + width)
-        }
-        if (route === '/') {
-          assert.ok(await page.locator('h1').evaluate(el => {
-            const box = el.getBoundingClientRect()
-            return Math.abs(box.x + box.width / 2 - innerWidth / 2) < 1
-          }))
         }
         assert.ok(await page.evaluate(async () => {
           await document.fonts.ready
