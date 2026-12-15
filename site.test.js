@@ -82,6 +82,16 @@ test('MineWave site in English and Spanish', async (t) => {
   assert.equal(await navbarLogo(page), '/mw.png')
   assert.equal(await page.locator('header').evaluate(el => el.getAnimations({subtree:true}).length), 0)
   const timeOrigin = await page.evaluate(() => performance.timeOrigin)
+  const checkNavbar = async () => {
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+    await page.waitForSelector('header[data-scrolled]')
+    assert.ok(await page.locator('header').evaluate(el =>
+      el.getBoundingClientRect().top === 0 && getComputedStyle(el).backgroundColor !== 'rgba(0, 0, 0, 0)'
+    ))
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await page.waitForSelector('header:not([data-scrolled])')
+  }
+  await checkNavbar()
   assert.equal(await page.locator('.hero + .overview + .community').count(), 1)
   assert.equal(await page.locator('.highlights li').count(), 4)
   assert.equal(await page.locator('.highlights p[lang="la"]').count(), 4)
@@ -112,6 +122,7 @@ test('MineWave site in English and Spanish', async (t) => {
   await page.locator('nav a[href="/members"]').click()
   await page.waitForSelector('.members a')
   assert.equal(await page.locator('.members a').count(),56)
+  await checkNavbar()
   assert.equal(await page.locator('nav.open').count(), 0)
   assert.equal(await page.evaluate(() => performance.timeOrigin), timeOrigin)
   await page.locator('input').fill('amisalt')
@@ -202,12 +213,30 @@ test('MineWave site in English and Spanish', async (t) => {
                 : heading.bottom < photo.top) &&
               (innerWidth <= 640 ? strip.scrollWidth > strip.clientWidth : strip.scrollWidth === strip.clientWidth)
           }), 'Gallery layout at ' + width + ' in ' + locale)
+        } else if (route === '/') {
+          assert.ok(await page.evaluate(async () => {
+            await document.fonts.ready
+            const header = document.querySelector('header')
+            const hero = document.querySelector('.hero').getBoundingClientRect()
+            const photo = document.querySelector('.scenery[aria-hidden="false"]')
+            const bounds = photo.getBoundingClientRect()
+            const intro = document.querySelector('.hero .intro').getBoundingClientRect()
+            return getComputedStyle(header).backgroundColor === 'rgba(0, 0, 0, 0)' &&
+              bounds.top === 0 && bounds.width === innerWidth && bounds.bottom >= header.getBoundingClientRect().bottom &&
+              getComputedStyle(photo).filter === 'none' && getComputedStyle(photo).opacity === '1' &&
+              Math.abs(intro.top + intro.height / 2 - hero.height / 2) < 1 &&
+              ['h1','p','.hero-links'].every(selector => {
+                const el = document.querySelector('.hero ' + selector)
+                const box = el.getBoundingClientRect()
+                return getComputedStyle(el).textAlign === 'center' && Math.abs(box.x + box.width / 2 - innerWidth / 2) < 1
+              })
+          }), 'Full-color homepage with centered content at ' + width + ' in ' + locale)
         } else {
           assert.ok(await page.evaluate(async () => {
             await document.fonts.ready
             const header = document.querySelector('header')
             const heading = document.querySelector('h1').getBoundingClientRect()
-            const content = document.querySelector('.showcase, .directory .members, .spread .project').getBoundingClientRect()
+            const content = document.querySelector('.directory .members, .spread .project').getBoundingClientRect()
             return getComputedStyle(header).backgroundColor === 'rgba(0, 0, 0, 0)' &&
               Math.min(heading.top, content.top) >= header.getBoundingClientRect().bottom &&
               (innerWidth > 960 ? heading.right < content.left : heading.bottom < content.top)

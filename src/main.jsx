@@ -91,6 +91,12 @@ function Header({ path, setLang }) {
   const [menu, setMenu] = useState('')
   const header = useRef(null)
   useLayoutEffect(() => setMenu(''), [path])
+  useLayoutEffect(() => {
+    const update = () => header.current.toggleAttribute('data-scrolled', window.scrollY > 12)
+    update()
+    window.addEventListener('scroll', update, {passive:true})
+    return () => window.removeEventListener('scroll', update)
+  }, [])
   useEffect(() => {
     const close = e => { if (!header.current.contains(e.target)) setMenu('') }
     const escape = e => { if (e.key === 'Escape') setMenu('') }
@@ -176,45 +182,41 @@ function Home({ select, selected, firstPage }) {
   }, [index, paused, selected])
 
   return <>
-    <section className="hero spread">
-      <div className="intro">
+    <section className="hero">
+      {projects.map((scene, i) => (
+        <img key={scene.image} className="scenery" aria-hidden={i !== index}
+          fetchPriority={i === 0 ? 'high' : 'auto'} src={scene.image} alt={scene.alt[lang]} />
+      ))}
+      <div className="wrap text-center intro">
         {firstPage ? <Wordmark /> : <h1>MineWave</h1>}
         <p>{t('A Minecraft survival server for builders and technical players',
           'Construcción y Minecraft técnico en un mundo de supervivencia')}</p>
-        <div className="flex flex-wrap hero-links">
+        <div className="flex flex-wrap justify-center hero-links">
           <a className="btn primary" href="/projects">{t('View projects', 'Ver proyectos')}<ArrowRight size={18} /></a>
           <a href="/wave-map" className="btn secondary"><MapTrifold size={18} />{routes['/wave-map'][lang]}</a>
         </div>
       </div>
-      <div className="showcase">
-        <button className="photo" aria-haspopup="dialog" aria-label={project.title[lang]} onClick={() => select(project)}>
-          {projects.map((scene, i) => (
-            <img key={scene.image} className="scenery" aria-hidden={i !== index}
-              fetchPriority={i === 0 ? 'high' : 'auto'} src={scene.image} alt={scene.alt[lang]} />
-          ))}
+      <div className="wrap rail">
+        <button className="caption" onClick={() => select(project)} aria-haspopup="dialog" aria-live={paused ? 'polite' : 'off'}>
+          <CornersOut size={18} />{project.title[lang]}
         </button>
-        <div className="rail">
-          <button className="caption" onClick={() => select(project)} aria-haspopup="dialog" aria-live={paused ? 'polite' : 'off'}>
-            <CornersOut size={18} />{project.title[lang]}
+        <a href="#overview" className="down" aria-label={routes['/about'][lang]}><ArrowDown size={18}/></a>
+        <div className="slider flex items-center">
+          <button aria-label={paused ? t('Play slideshow', 'Reanudar presentación') : t('Pause slideshow', 'Pausar presentación')}
+            onClick={() => setPaused(!paused)}>
+            {paused ? <Play size={18} weight="fill" /> : <Pause size={18} weight="fill" />}
           </button>
-          <div className="slider flex items-center">
-            <button aria-label={paused ? t('Play slideshow', 'Reanudar presentación') : t('Pause slideshow', 'Pausar presentación')}
-              onClick={() => setPaused(!paused)}>
-              {paused ? <Play size={18} weight="fill" /> : <Pause size={18} weight="fill" />}
-            </button>
-            <div className="progress flex items-center" aria-hidden="true">
-              {index + 1}
-              <span className="track">
-                <i key={index} style={{animationDuration:slideTime+'ms',animationName:paused || selected ? 'none' : 'progress'}} />
-              </span>
-              {projects.length}
-            </div>
-            <button className="icon-button" aria-label={t('Previous scene', 'Escena anterior')} onClick={() => move(-1)}><ArrowLeft size={18} /></button>
-            <button className="icon-button" aria-label={t('Next scene', 'Escena siguiente')} onClick={() => move(1)}><ArrowRight size={18} /></button>
+          <div className="progress flex items-center" aria-hidden="true">
+            {index + 1}
+            <span className="track">
+              <i key={index} style={{animationDuration:slideTime+'ms',animationName:paused || selected ? 'none' : 'progress'}} />
+            </span>
+            {projects.length}
           </div>
+          <button className="icon-button" aria-label={t('Previous scene', 'Escena anterior')} onClick={() => move(-1)}><ArrowLeft size={18} /></button>
+          <button className="icon-button" aria-label={t('Next scene', 'Escena siguiente')} onClick={() => move(1)}><ArrowRight size={18} /></button>
         </div>
       </div>
-      <a href="#overview" className="down" aria-label={routes['/about'][lang]}><ArrowDown size={18}/></a>
     </section>
     <Overview />
     <section className="wrap community" id="community">
