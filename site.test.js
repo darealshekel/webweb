@@ -1,0 +1,149 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { chromium } from 'playwright-core'
+import { preview } from 'vite'
+
+test('MineWave site in English and Spanish', async (t) => {
+  const server = await preview({configFile: false, preview: {host: '127.0.0.1', port: 0}})
+  t.after(() => server.close())
+  const browser = await chromium.launch({channel: process.env.BROWSER_CHANNEL || 'msedge'})
+  t.after(() => browser.close())
+  const page = await browser.newPage({locale:'en-US', reducedMotion:'reduce'})
+  page.setDefaultTimeout(5000)
+  const errors = []
+  page.on('pageerror', e => errors.push(e.message))
+  page.on('response', r => { if (r.status() >= 400) errors.push(r.url()) })
+  const visit = async route => {
+    await page.goto(new URL(route,server.resolvedUrls.local[0]).href)
+    await page.waitForSelector('h1')
+  }
+  const slideshow = await browser.newPage({locale:'en-US', reducedMotion:'no-preference'})
+  await slideshow.clock.install()
+  await slideshow.goto(server.resolvedUrls.local[0])
+  const caption = slideshow.locator('.caption')
+  await caption.waitFor()
+  const title = slideshow.getByRole('heading', {name:'MineWave', exact:true})
+  const shapes = await title.evaluate(el => {
+    const tracks = el.getAnimations({subtree:true})
+    tracks.forEach(a => a.pause())
+    const sample = ms => {
+      tracks.forEach(a => { a.currentTime = ms })
+      return ['.letter-m','.letter-w'].map(selector => getComputedStyle(el.querySelector(selector)).d)
+    }
+    const frames = [0, 960, 1350].map(sample)
+    tracks.forEach(a => a.finish())
+    return frames
+  })
+  for (const i of [0,1]) {
+    assert.equal(new Set(shapes.map(frame => frame[i])).size, 3, 'Each stroke passes through an intermediate shape')
+  }
+  assert.equal(await title.innerText(), 'MineWave')
+  await slideshow.clock.fastForward(4500)
+  assert.equal(await caption.innerText(), 'Sky Garden')
+  await slideshow.clock.fastForward(500)
+  assert.equal(await caption.innerText(), 'Sunset Cathedral')
+  await slideshow.clock.fastForward(5000)
+  assert.equal(await caption.innerText(), 'Sky Garden')
+  await slideshow.locator('[aria-label="Pause slideshow"]').click()
+  await slideshow.clock.fastForward(5000)
+  assert.equal(await caption.innerText(), 'Sky Garden')
+  await slideshow.close()
+
+  await visit('/')
+  const staticTitle = page.getByRole('heading', {name:'MineWave', exact:true})
+  assert.equal(await staticTitle.evaluate(el => el.getAnimations({subtree:true}).length), 0)
+  assert.equal(await staticTitle.innerText(), 'MineWave')
+  assert.ok(await page.locator('[aria-label="Play slideshow"]').isVisible())
+  await page.locator('[aria-label="Next scene"]').click()
+  assert.equal(await page.locator('.caption').innerText(), 'Sunset Cathedral')
+  await page.locator('.caption').click()
+  await page.waitForSelector('dialog[open]')
+  await page.keyboard.press('Escape')
+  await page.waitForSelector('dialog', {state:'detached'})
+  await page.locator('.language').click()
+  await page.getByText('Español').click()
+  await page.waitForSelector('html[lang="es"]')
+  await page.setViewportSize({width:390,height:844})
+  await page.locator('.mobile').click()
+  await page.locator('nav a[href="/members"]').click()
+  await page.waitForSelector('.members a')
+  assert.equal(await page.locator('.members a').count(),56)
+  await page.locator('input').fill('amisalt')
+  assert.equal(await page.locator('.members a').getAttribute('href'), 'https://mine.w4ve.xyz/wrapped/?p=amisalt')
+  await page.locator('input').fill('zzzzzzzzzz')
+  assert.equal(await page.locator('.members a').count(),0)
+  await visit('/projects')
+  assert.equal(await page.locator('.project').count(),2)
+  assert.deepEqual(await page.locator('.project img').evaluateAll(images => images.map(i => i.getAttribute('src'))), ['/garden.png','/cathedral.png'])
+  await page.locator('.project').first().click()
+  assert.equal(await page.locator('dialog img').getAttribute('src'), '/garden.png')
+  await page.locator('dialog button').click()
+  for(const locale of ['es','en']) {
+    if (locale === 'en') {
+      await page.locator('.language').click()
+      await page.getByText('English').click()
+      await page.waitForSelector('html[lang="en"]')
+    }
+    for(const route of ['/','/projects','/members','/about','/wave-map']) {
+      await visit(route)
+      assert.equal(await page.locator('html').getAttribute('lang'),locale)
+      assert.equal(await page.locator('header .primary').getAttribute('href'),'https://apply.mine.w4ve.xyz/')
+      assert.ok(await page.locator('button, .btn, input').evaluateAll(controls =>
+        controls.every(control => getComputedStyle(control).borderRadius === '0px')
+      ), 'Square controls on ' + route)
+      const heading = route === '/projects' ? '.project-title' : 'h1'
+      assert.ok(await page.locator(heading).first().evaluate(async element => {
+        const style = getComputedStyle(element)
+        const faces = await document.fonts.load('700 32px "Outfit Variable"')
+        return faces.length > 0 && style.fontFamily === getComputedStyle(document.body).fontFamily && style.fontFamily.includes('Outfit Variable') && style.fontWeight === '700'
+      }))
+      if (route === '/about') {
+        assert.equal(await page.locator('.server-facts code').innerText(), '200047')
+        assert.equal(await page.locator('.server-details a').getAttribute('href'), 'https://apply.mine.w4ve.xyz/')
+        assert.equal(await page.locator('.rule-list dt').count(), 19)
+        await page.evaluate(() => {
+          Object.defineProperty(navigator, 'clipboard', {value: {writeText: text => { window.copiedRules = text }}})
+        })
+        await page.getByRole('button', {name: locale === 'en' ? 'Copy rules' : 'Copiar reglas'}).click()
+        const rules = await page.evaluate(() => window.copiedRules.split('\n'))
+        assert.equal(rules.length, 19)
+        assert.ok(rules.includes('fakePlayerNamePrefix = bot_'))
+        assert.ok(rules.includes('maxEntityCollisions = 0'))
+        assert.ok(rules.includes('simulationDistance = 17'))
+        assert.ok(rules.includes('viewDistance = 17'))
+        assert.equal(rules.filter(rule => rule.endsWith(' = true')).length, 15)
+      }
+      if (route === '/about' && locale === 'en') {
+        assert.equal(await page.locator('.about p').innerText(), 'MineWave is both a technical and aesthetic server where we primarily focus on learning, making progress, and having a good time with friends.')
+      }
+      for (const width of [320,390,768,960,1440]) {
+        await page.setViewportSize({width,height:860})
+        assert.ok(await page.evaluate(() => {
+          const header = document.querySelector('header')
+          const image = document.querySelector('.scene img')
+          const photo = image.getBoundingClientRect()
+          const bar = header.getBoundingClientRect()
+          return getComputedStyle(header).backgroundColor === 'rgba(0, 0, 0, 0)' &&
+            bar.top === 0 && photo.top <= bar.top && photo.bottom >= bar.bottom
+        }), 'Photo behind transparent header on ' + route + ' at ' + width)
+        if (route === '/members') {
+          assert.ok(await page.locator('.members span').evaluateAll(async labels => {
+            await document.fonts.ready
+            return labels.every(label => label.offsetHeight <= Math.ceil(parseFloat(getComputedStyle(label).lineHeight)))
+          }), 'Player names fit at ' + width)
+        }
+        if (route === '/') {
+          assert.ok(await page.locator('h1').evaluate(el => {
+            const box = el.getBoundingClientRect()
+            return Math.abs(box.x + box.width / 2 - innerWidth / 2) < 1
+          }))
+        }
+        assert.ok(await page.evaluate(async () => {
+          await document.fonts.ready
+          return document.documentElement.scrollWidth <= innerWidth
+        }), route+' '+locale+' '+width)
+      }
+    }
+  }
+  assert.deepEqual(errors,[])
+})
