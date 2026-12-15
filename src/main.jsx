@@ -271,17 +271,36 @@ function Overview() {
 }
 
 function Projects({ select }) {
-  const {lang} = useLanguage()
-  return <section className="gallery grid">
-    <h1 className="sr-only">{routes['/projects'][lang]}</h1>
-    {projects.map(project => <button key={project.image} onClick={() => select(project)}
-      className="project scene text-left" aria-haspopup="dialog">
-      <img className="backdrop" src={project.image} alt="" />
-      <span className="project-label">
-        <span className="project-title">{project.title[lang]}<CornersOut size={18} /></span>
-        {project.credit && <span className="credit">{project.credit[lang]}</span>}
-      </span>
-    </button>)}
+  const {lang, t} = useLanguage()
+  const strip = useRef(null)
+  const [index, setIndex] = useState(0)
+  const move = delta => strip.current.children[index + delta]?.scrollIntoView({
+    block:'nearest', inline:'center', behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
+  })
+
+  return <section className="gallery" aria-labelledby="projects-title">
+    <div className="gallery-heading">
+      <h1 id="projects-title">{routes['/projects'][lang]}</h1>
+      <div className="gallery-controls">
+        <button className="icon-button" disabled={!index} aria-label={t('Previous project', 'Proyecto anterior')}
+          onClick={() => move(-1)}><ArrowLeft size={22} /></button>
+        <button className="icon-button" disabled={index === projects.length - 1} aria-label={t('Next project', 'Proyecto siguiente')}
+          onClick={() => move(1)}><ArrowRight size={22} /></button>
+      </div>
+    </div>
+    <div className="project-strip" ref={strip} onScroll={({currentTarget}) => {
+      const travel = currentTarget.scrollWidth - currentTarget.clientWidth
+      setIndex(travel ? Math.round(currentTarget.scrollLeft / travel * (projects.length - 1)) : 0)
+    }}>
+      {projects.map((project, i) => <button key={project.image} onClick={() => select(project)}
+        className="project" aria-haspopup="dialog" data-current={index === i}>
+        <img src={project.image} alt="" />
+        <span className="project-label">
+          <span className="project-title">{project.title[lang]}</span>
+          {project.credit && <span className="credit">{project.credit[lang]}</span>}
+        </span>
+      </button>)}
+    </div>
   </section>
 }
 

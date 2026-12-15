@@ -106,10 +106,21 @@ test('MineWave site in English and Spanish', async (t) => {
   assert.deepEqual(await page.locator('.project img').evaluateAll(images => images.map(i => i.getAttribute('src'))), ['/garden.png','/cathedral.png'])
   assert.equal(await page.locator('.project-title').first().innerText(), 'Granja de XP')
   assert.equal(await page.locator('.project .credit').innerText(), 'Decoración de yuno y darck')
+  assert.equal(await page.locator('.project img').first().evaluate(el => getComputedStyle(el).filter), 'grayscale(1)')
+  await page.locator('.project').first().hover()
+  assert.equal(await page.locator('.project img').first().evaluate(el => getComputedStyle(el).filter), 'none')
   await page.locator('.project').first().click()
   assert.equal(await page.locator('dialog .credit').innerText(), 'Decoración de yuno y darck')
   assert.equal(await page.locator('dialog img').getAttribute('src'), '/garden.png')
+  assert.equal(await page.locator('dialog img').evaluate(el => getComputedStyle(el).filter), 'none')
   await page.locator('dialog button').click()
+  await page.getByRole('button', {name:'Proyecto siguiente'}).click()
+  await page.waitForSelector('.gallery-controls button:last-child:disabled')
+  await page.locator('.project').last().click()
+  assert.equal(await page.locator('dialog img').getAttribute('src'), '/cathedral.png')
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', {name:'Proyecto anterior'}).click()
+  await page.waitForSelector('.gallery-controls button:first-child:disabled')
   for(const locale of ['es','en']) {
     if (locale === 'en') {
       await page.locator('.language').click()
@@ -123,8 +134,7 @@ test('MineWave site in English and Spanish', async (t) => {
       assert.ok(await page.locator('button, .btn, input').evaluateAll(controls =>
         controls.every(control => getComputedStyle(control).borderRadius === '0px')
       ), 'Square controls on ' + route)
-      const heading = route === '/projects' ? '.project-title' : 'h1'
-      assert.ok(await page.locator(heading).first().evaluate(async element => {
+      assert.ok(await page.locator('h1').first().evaluate(async element => {
         const style = getComputedStyle(element)
         const faces = await document.fonts.load('700 32px "Outfit Variable"')
         return faces.length > 0 && style.fontFamily === getComputedStyle(document.body).fontFamily && style.fontFamily.includes('Outfit Variable') && style.fontWeight === '700'
@@ -150,14 +160,27 @@ test('MineWave site in English and Spanish', async (t) => {
       }
       for (const width of [320,390,768,960,1440]) {
         await page.setViewportSize({width,height:860})
-        assert.ok(await page.evaluate(() => {
-          const header = document.querySelector('header')
-          const image = document.querySelector('.scene img')
-          const photo = image.getBoundingClientRect()
-          const bar = header.getBoundingClientRect()
-          return getComputedStyle(header).backgroundColor === 'rgba(0, 0, 0, 0)' &&
-            bar.top === 0 && photo.top <= bar.top && photo.bottom >= bar.bottom
-        }), 'Photo behind transparent header on ' + route + ' at ' + width)
+        if (route === '/projects') {
+          assert.ok(await page.evaluate(async () => {
+            await document.fonts.ready
+            const rect = selector => document.querySelector(selector).getBoundingClientRect()
+            const heading = rect('h1')
+            const photo = rect('.project img')
+            const strip = document.querySelector('.project-strip')
+            return heading.top >= rect('header').bottom && rect('.project-title').top >= photo.bottom &&
+              (innerWidth > 960 ? heading.right < photo.left && Math.abs(heading.bottom - photo.bottom) < 2
+                : heading.bottom < photo.top) &&
+              (innerWidth <= 640 ? strip.scrollWidth > strip.clientWidth : strip.scrollWidth === strip.clientWidth)
+          }), 'Gallery layout at ' + width + ' in ' + locale)
+        } else {
+          assert.ok(await page.evaluate(() => {
+            const header = document.querySelector('header')
+            const photo = document.querySelector('.scene img').getBoundingClientRect()
+            const bar = header.getBoundingClientRect()
+            return getComputedStyle(header).backgroundColor === 'rgba(0, 0, 0, 0)' &&
+              bar.top === 0 && photo.top <= bar.top && photo.bottom >= bar.bottom
+          }), 'Photo behind transparent header on ' + route + ' at ' + width)
+        }
         if (route === '/members') {
           assert.ok(await page.locator('.members span').evaluateAll(async labels => {
             await document.fonts.ready
