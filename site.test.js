@@ -55,6 +55,14 @@ test('MineWave site in English and Spanish', async (t) => {
   assert.ok(delays.every((delay, i) => i === 0 || delay > delays[i - 1]))
   await slideshow.close()
 
+  const mobile = await browser.newPage({viewport:{width:390,height:850}, reducedMotion:'no-preference'})
+  await mobile.goto(server.resolvedUrls.local[0], {waitUntil:'networkidle'})
+  assert.equal(await mobile.locator('.highlights .waiting').count(), 4)
+  await mobile.evaluate(() => window.scrollBy({top:100, behavior:'instant'}))
+  await mobile.waitForSelector('.highlights li:first-child.revealed', {state:'attached', timeout:3000})
+  assert.equal(await mobile.locator('.highlights .waiting').count(), 3)
+  await mobile.close()
+
   await visit('/')
   const timeOrigin = await page.evaluate(() => performance.timeOrigin)
   assert.equal(await page.locator('.hero + .overview + .community').count(), 1)

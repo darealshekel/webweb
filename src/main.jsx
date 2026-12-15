@@ -235,18 +235,19 @@ function Overview() {
   useLayoutEffect(() => {
     if (!window.IntersectionObserver || matchMedia('(prefers-reduced-motion: reduce)').matches) return
     // Stagger cards that arrive together without delaying later rows on a slow scroll.
+    const threshold = 0.35
     let nextStart = 0
     const observer = new IntersectionObserver(entries => {
       const now = performance.now()
       for (const {target, intersectionRatio} of entries) {
-        if (intersectionRatio < 0.15) continue
+        if (intersectionRatio < threshold) continue
         observer.unobserve(target)
         nextStart = Math.max(nextStart, now)
         target.style.animationDelay = (nextStart - now) + 'ms'
         target.classList.replace('waiting', 'revealed')
         nextStart += 140
       }
-    }, {threshold:0.15})
+    }, {threshold})
     for (const card of list.current.children) {
       card.classList.add('waiting')
       observer.observe(card)
