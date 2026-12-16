@@ -12,8 +12,6 @@ import { projects } from './projects.js'
 
 const application = 'https://apply.mine.w4ve.xyz/'
 const wrapped = 'https://mine.w4ve.xyz/wrapped/'
-const amigosPath = '/members/amigos-smp'
-const amigosSource = '/sources/amigos-smp.json'
 const currentPath = () => location.pathname.replace(/\/$/, '') || '/'
 const routes = {
   '/': ['Home', 'Inicio'],
@@ -118,7 +116,7 @@ function Header({ path, setLang }) {
       <Brand />
       <nav id="navigation" className={menu === 'nav' ? 'open' : ''}>
         {Object.entries(routes).map(([href, text], i) => <a href={href} key={href} style={{'--order':i + 1}}
-          aria-current={path === href ? 'page' : path.startsWith(href + '/') ? 'location' : undefined}>{text[lang]}</a>)}
+          aria-current={path === href ? 'page' : undefined}>{text[lang]}</a>)}
       </nav>
       <div className="actions flex items-center">
         <div className="relative">
@@ -350,69 +348,26 @@ function Roster({ players }) {
   </div>
 }
 
-function MiningTable({ players, results }) {
+function Members() {
   const {lang, t} = useLanguage()
-  const format = new Intl.NumberFormat(lang ? 'es-ES' : 'en-US', {useGrouping:'always'})
-  const total = players.reduce((sum, player) => sum + player.blocksMined, 0)
-  return <table className="mining">
-    <caption>{t('Dig-all scoreboard snapshot', 'Captura del marcador Dig-all')}</caption>
-    <thead>
-      <tr><th scope="col">#</th><th scope="col">{t('Player', 'Jugador')}</th><th scope="col">{t('Blocks mined', 'Bloques minados')}</th></tr>
-    </thead>
-    <tbody>
-      {results.map(player => <tr key={player.name}>
-        <td>{player.rank}</td>
-        <th scope="row" translate="no">{player.name}</th>
-        <td>{format.format(player.blocksMined)}</td>
-      </tr>)}
-    </tbody>
-    <tfoot>
-      <tr><th scope="row" colSpan={2}>{t('Server total', 'Total del servidor')}</th><td>{format.format(total)}</td></tr>
-    </tfoot>
-  </table>
-}
-
-function Members({ path }) {
-  const {lang, t} = useLanguage()
-  const amigos = path === amigosPath
   const [search, setSearch] = useState('')
-  const [players, setPlayers] = useState(amigos ? null : members)
-  const [failed, setFailed] = useState(false)
-  useEffect(() => {
-    if (!amigos) return
-    fetch(amigosSource)
-      .then(response => response.json())
-      .then(data => setPlayers(data.players.sort((a,b) => b.blocksMined - a.blocksMined)
-        .map((player, i) => ({...player, rank:i + 1}))))
-      .catch(() => setFailed(true))
-  }, [amigos])
-
-  const query = search.toLowerCase().trim()
-  const results = players?.filter(player => player.name.toLowerCase().includes(query))
-  const placeholder = amigos ? t('Search players', 'Buscar jugadores') : t('Search members', 'Buscar miembros')
+  const results = members.filter(m => m.name.toLowerCase().includes(search.toLowerCase().trim()))
   return <section className="directory spread">
     <div className="tools">
-      <h1>{amigos ? t('Blocks mined', 'Bloques minados') : routes['/members'][lang]}</h1>
-      <div className="servers" role="group" aria-label={t('Server', 'Servidor')}>
-        <a href="/members" aria-current={!amigos ? 'page' : undefined}>MineWave</a>
-        <a href={amigosPath} aria-current={amigos ? 'page' : undefined}>Amigos SMP</a>
-      </div>
+      <h1>{routes['/members'][lang]}</h1>
       <label className="search flex gap-3 items-center">
         <MagnifyingGlass size={18}/>
-        <input type="search" aria-label={placeholder} placeholder={placeholder}
+        <input type="search" aria-label={t('Search members', 'Buscar miembros')} placeholder={t('Search members', 'Buscar miembros')}
           value={search} onChange={e => setSearch(e.target.value)} />
       </label>
       <span className="count" aria-live="polite">
-        {players && (query ? t(results.length + ' of ' + players.length, results.length + ' de ' + players.length)
-          : players.length + (amigos ? t(' players', ' jugadores') : t(' members', ' miembros')))}
+        {search.trim() ? t(`${results.length} of ${members.length}`, `${results.length} de ${members.length}`)
+          : t(`${members.length} members`, `${members.length} miembros`)}
       </span>
-      {amigos ? <a className="text-link" href={amigosSource} download>{t('Download JSON', 'Descargar JSON')}<ArrowDown size={18}/></a>
-        : <a className="text-link" href={wrapped}>MineWave Wrapped<ArrowUpRight size={18}/></a>}
+      <a className="text-link" href={wrapped}>MineWave Wrapped<ArrowUpRight size={18}/></a>
     </div>
-    {failed ? <p role="alert">{t('Could not load the scoreboard.', 'No se pudo cargar el marcador.')}</p>
-      : !players ? <p role="status">{t('Loading scores…', 'Cargando resultados…')}</p>
-      : !results.length ? <p>{t('No matching players. Try another name.', 'No hay coincidencias. Prueba con otro nombre.')}</p>
-      : amigos ? <MiningTable players={players} results={results} /> : <Roster players={results} />}
+    {results.length ? <Roster players={results} /> :
+      <p>{t('No matching players. Try another name.', 'No hay coincidencias. Prueba con otro nombre.')}</p>}
   </section>
 }
 
@@ -533,13 +488,13 @@ function App() {
   const [selected, select] = useState(null)
   useLayoutEffect(() => {
     document.documentElement.lang = lang ? 'es' : 'en'
-    document.title = (path === amigosPath ? 'Amigos SMP' : routes[path]?.[lang] || '404') + ' · MineWave'
+    document.title = (routes[path]?.[lang] || '404') + ' · MineWave'
   }, [lang, path])
   useLayoutEffect(() => select(null), [path])
-  const Page = { '/': Home, '/projects': Projects, '/members': Members, [amigosPath]: Members, '/about': About, '/wave-map': WaveMap }[path]
+  const Page = { '/': Home, '/projects': Projects, '/members': Members, '/about': About, '/wave-map': WaveMap }[path]
   return <Language.Provider value={lang}>
     <Header path={path} setLang={setLang} />
-    <main key={path} tabIndex={-1}>{Page ? <Page path={path} select={select} selected={selected} firstPage={firstPage} /> : <div className="wrap missing"><h1>404</h1><a href="/" className="text-link">{routes['/'][lang]} <ArrowRight /></a></div>}</main>
+    <main key={path} tabIndex={-1}>{Page ? <Page select={select} selected={selected} firstPage={firstPage} /> : <div className="wrap missing"><h1>404</h1><a href="/" className="text-link">{routes['/'][lang]} <ArrowRight /></a></div>}</main>
     <footer>
       <div className="wrap flex flex-wrap gap-6">
         <a href="/about">{routes['/about'][lang]}</a>
