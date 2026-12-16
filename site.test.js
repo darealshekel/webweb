@@ -137,6 +137,18 @@ test('MineWave site in English and Spanish', async (t) => {
   assert.equal(await page.locator('.members a').getAttribute('href'), 'https://mine.w4ve.xyz/wrapped/?p=amisalt')
   await page.locator('input').fill('zzzzzzzzzz')
   assert.equal(await page.locator('.members a').count(),0)
+  await page.locator('.servers a').last().click()
+  await page.waitForSelector('.mining tbody')
+  assert.equal(await page.evaluate(() => performance.timeOrigin), timeOrigin)
+  assert.equal(await page.locator('.servers [aria-current]').innerText(), 'Amigos SMP')
+  assert.equal(await page.locator('.mining tfoot td').innerText(), '1.385.321')
+  assert.equal(await page.locator('.mining tbody tr').count(), 12)
+  await page.locator('input').fill('daniela')
+  assert.equal(await page.locator('.mining tbody th').innerText(), 'Daniela___')
+  assert.equal(await page.locator('.mining tbody td').first().innerText(), '11')
+  await page.goBack()
+  await page.waitForSelector('.members a')
+  assert.equal(await page.locator('.members a').count(), 56)
   await visit('/projects')
   assert.equal(await page.locator('.project').count(),2)
   assert.deepEqual(await page.locator('.project img').evaluateAll(images => images.map(i => i.getAttribute('src'))), ['/garden.png','/cathedral.png'])
@@ -175,6 +187,20 @@ test('MineWave site in English and Spanish', async (t) => {
       await page.locator('.language').click()
       await page.getByText('English').click()
       await page.waitForSelector('html[lang="en"]')
+    }
+    await visit('/members/amigos-smp')
+    await page.waitForSelector('.mining tbody')
+    const scores = await page.locator('.mining tbody tr').evaluateAll(rows => rows.map(row =>
+      [row.cells[1].textContent, Number(row.cells[2].textContent.replace(/[^0-9]/g,''))]))
+    assert.deepEqual(scores, [
+      ['F0SK1',333333], ['RealFr4n',315775], ['IlloVihtoo',314633], ['ElRatitaMC',305824],
+      ['Ratonv123',80715], ['pwilzi',15245], ['Cirdan04',7691], ['KiwiNotZespr',6673],
+      ['SrGamba_',2065], ['rabandola',1959], ['Daniela___',1312], ['Kisde',96]
+    ])
+    assert.equal(await page.locator('.mining tfoot td').innerText(), locale === 'en' ? '1,385,321' : '1.385.321')
+    for (const width of [320,390,960,1024,1440]) {
+      await page.setViewportSize({width,height:860})
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     }
     for(const route of ['/','/projects','/members','/about','/wave-map']) {
       await visit(route)

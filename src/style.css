@@ -248,6 +248,27 @@ nav a:hover,nav a[aria-current],.language:hover { text-decoration:underline; tex
 .search input::placeholder { color:var(--mut) }
 .count { white-space:nowrap; color:var(--mut); font-size:14px; font-variant-numeric:tabular-nums }
 
+/* Server selection and mining scores */
+.servers {
+  display:flex; grid-column:1/-1; gap:24px; width:min(90%,360px);
+  border-bottom:1px solid var(--line); color:var(--mut);
+}
+.servers a { display:flex; align-items:center; min-height:44px; border-bottom:2px solid transparent }
+.servers a[aria-current] { border-color:var(--acc); color:var(--tx) }
+.servers a:hover { color:var(--hover) }
+.mining { width:100%; text-align:left; font-variant-numeric:tabular-nums; font-size:clamp(15px,1.3vw,20px) }
+.mining caption { caption-side:bottom; text-align:left; margin-top:20px; color:var(--mut); font-size:14px }
+.mining th { font-weight:500 }
+.mining tr { border-bottom:1px solid var(--line) }
+.mining :is(th,td) { padding-block:12px }
+.mining :is(th,td):last-child { text-align:right }
+.mining thead,.mining tbody td:first-child { color:var(--mut); font-size:14px }
+.mining thead th:first-child { width:10% }
+.mining tfoot { color:var(--hover); font-weight:600 }
+@media (max-width:960px) {
+  .servers { width:100% }
+}
+
 /* Projects */
 .gallery-heading { display:flex; align-items:center; justify-content:space-between; padding-bottom:var(--caption) }
 .gallery-controls { display:none }
